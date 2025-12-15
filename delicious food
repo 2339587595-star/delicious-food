@@ -1,1 +1,408 @@
 
+
+import { GoogleGenAI, Type } from "@google/genai";
+import { Dish } from "./types";
+
+const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+
+export async function parseMenuFromInput(input: string | { data: string, mimeType: string }): Promise<Dish[]> {
+  const isImage = typeof input !== 'string';
+  
+  const response = await ai.models.generateContent({
+    model: 'gemini-2.5-flash',
+    contents: isImage 
+      ? { parts: [{ inlineData: input }, { text: "请解析这张图片中的菜单。提取菜名、描述、所需食材及其用量、准备时间（如：30分钟）和难度。特别注意：请根据食材属性将其分类为'肉类','蔬菜','调料','水产','主食','水果','奶制品'或'其他'。以 JSON 格式返回。" }] }
+      : { parts: [{ text: `请解析以下菜单文字：\n${input}\n提取菜名、描述、所需食材及其用量、准备时间（如：30分钟）和难度。特别注意：请根据食材属性将其分类为'肉类','蔬菜','调料','水产','主食','水果','奶制品'或'其他'。以 JSON 格式返回。` }] },
+    config: {
+      responseMimeType: "application/json",
+      responseSchema: {
+        type: Type.ARRAY,
+        items: {
+          type: Type.OBJECT,
+          properties: {
+            name: { type: Type.STRING, description: "菜名" },
+            description: { type: Type.STRING, description: "菜品描述" },
+            ingredients: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  name: { type: Type.STRING },
+                  amount: { type: Type.STRING },
+                  category: { type: Type.STRING, description: "食材分类，例如：肉类、蔬菜、调料等" }
+                },
+                required: ["name", "amount", "category"]
+              }
+            },
+            prepTime: { type: Type.STRING, description: "准备时间" },
+            difficulty: { type: Type.STRING, enum: ["简单", "中等", "困难"], description: "难度等级" }
+          },
+          required: ["name", "ingredients", "prepTime", "difficulty"]
+        }
+      }
+    }
+  });
+
+  try {
+    const rawDishes = JSON.parse(response.text || "[]");
+    return rawDishes.map((d: any) => ({
+      ...d,
+      id: Math.random().toString(36).substr(2, 9)
+    }));
+  } catch (e) {
+    console.error("Failed to parse AI response", e);
+    return [];
+  }
+}
+
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>美味聚会 - AI 智能菜单助手</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap');
+      body {
+        font-family: 'Noto Sans SC', sans-serif;
+        background-color: #fefcfb;
+      }
+      /* 针对移动端优化滚动条 */
+      ::-webkit-scrollbar {
+        width: 0px;
+        background: transparent;
+      }
+    </style>
+  <script type="importmap">
+{
+  "imports": {
+    "@google/genai": "https://esm.sh/@google/genai@^1.33.0",
+    "react-dom/": "https://esm.sh/react-dom@^19.2.3/",
+    "react/": "https://esm.sh/react@^19.2.3/",
+    "react": "https://esm.sh/react@^19.2.3",
+    "react-router-dom": "https://esm.sh/react-router-dom@^7.10.1",
+    "@vercel/kv": "https://esm.sh/@vercel/kv@^3.0.0"
+  }
+}
+</script>
+</head>
+  <body>
+    <div id="root"></div>
+    <!-- 显式引入启动脚本 -->
+    <script type="module" src="./index.tsx"></script>
+  </body>
+</html>
+
+
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import App from './App';
+
+const rootElement = document.getElementById('root');
+if (!rootElement) {
+  throw new Error("Could not find root element to mount to");
+}
+
+const root = ReactDOM.createRoot(rootElement);
+root.render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>
+);
+
+
+{
+  "name": "美味聚会 - AI 智能菜单助手",
+  "description": "一个帮助你上传菜单、智能识别食材、并邀请好友共同筹备大餐的 AI 应用。",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
+
+
+{
+  "name": "ai-food-party",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@google/genai": "^1.33.0",
+    "@vercel/kv": "^3.0.0",
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3",
+    "react-router-dom": "^7.10.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^5.0.0"
+  }
+}
+
+# 🍳 美味聚会 - AI 智能菜单助手
+
+这是一个由 AI 驱动的协作式聚餐管理应用。
+
+## 📁 目录结构说明 (重要！)
+
+如果你是手动创建文件，请务必保持以下结构：
+- `/api/party.ts` -> 云端数据库逻辑
+- `/views/` -> 所有的界面文件 (Home, CreateParty, PartyDetail, Settings)
+- 根目录 -> 核心配置文件 (App.tsx, index.html, package.json 等)
+
+## 🚀 部署到 Vercel (三分钟搞定)
+
+1. **上传 GitHub**：将整个项目文件夹（包含 `api` 和 `views` 目录）上传。
+2. **导入项目**：在 Vercel 中导入该 GitHub 仓库。
+3. **配置环境变量**：
+   - 在 Settings -> Environment Variables 中，添加 `API_KEY`，值为你的 Gemini API Key。
+4. **开启 KV 存储**：
+   - 点击 Storage 标签页，创建一个 KV 数据库并 Connect。
+5. **部署**：点击 Deploy，完成后你就拥有一个属于自己的域名了！
+
+## ✨ 功能亮点
+- **智能识别**：AI 自动将菜单图片/文字拆解为食材清单。
+- **实时协作**：认领菜品、勾选食材，数据全网实时更新。
+- **专属大厨**：自定义大厨头像和昵称。
+
+
+export interface Ingredient {
+  name: string;
+  amount: string;
+  category?: string; // 食材分类，如：肉类、蔬菜、调料等
+  claimedBy?: string; // Who is responsible for this ingredient
+}
+
+export interface Dish {
+  id: string;
+  name: string;
+  description: string;
+  ingredients: Ingredient[];
+  prepTime: string;
+  difficulty: '简单' | '中等' | '困难';
+  claimedBy?: string; // Who is cooking this
+  createdBy: string; // 菜品的添加者
+}
+
+export interface ChatMessage {
+  id: string;
+  sender: string;
+  avatar: string;
+  text: string;
+  timestamp: number;
+}
+
+export interface Party {
+  id: string;
+  title: string;
+  date: string;
+  time: string;
+  host: string;
+  coverImage?: string; // 聚会封面图
+  note?: string; // 聚会备注
+  dishes: Dish[];
+  participants: string[];
+  chatHistory?: ChatMessage[]; // 派对聊天记录
+}
+
+export interface AppState {
+  parties: Party[];
+  currentUser: string;
+}
+
+
+import { Party } from './types';
+
+const STORAGE_KEY = 'my_party_data';
+
+export const apiClient = {
+  // 获取所有聚会计划
+  async fetchParties(): Promise<Party[]> {
+    // 1. 先看看手机里存了没
+    const localData = localStorage.getItem(STORAGE_KEY);
+    const localParties = localData ? JSON.parse(localData) : [];
+
+    // 2. 尝试问问“云端”有没有新数据（如果你以后配了 Vercel KV 的话）
+    try {
+      const response = await fetch('/api/party');
+      if (response.ok) {
+        return await response.json();
+      }
+    } catch (e) {
+      // 如果云端没通，没关系，就用手机里的
+    }
+    
+    return localParties;
+  },
+
+  // 保存聚会计划
+  async saveParty(party: Party): Promise<void> {
+    // 1. 先存在自己手机里
+    const parties = await this.fetchParties();
+    const index = parties.findIndex(p => p.id === party.id);
+    const newParties = index > -1 
+      ? parties.map(p => p.id === party.id ? party : p) 
+      : [party, ...parties];
+    
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(newParties));
+
+    // 2. 尝试同步给朋友们看
+    try {
+      await fetch('/api/party', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(party),
+      });
+    } catch (e) {
+      // 同步失败也没事，链接分享依然有效
+    }
+  }
+};
+
+
+import React, { useState, useEffect } from 'react';
+import { HashRouter, Routes, Route, Link, useLocation } from 'react-router-dom';
+import Home from './views/Home';
+import CreateParty from './views/CreateParty';
+import PartyDetail from './views/PartyDetail';
+import Settings from './views/Settings';
+import { Party } from './types';
+import { apiClient } from './apiClient';
+
+const AVATARS = ['👨‍🍳', '👩‍🍳', '🍱', '🥘', '🍜', '🍕'];
+
+const NavItem = ({ to, icon, label, active }: { to: string, icon: string, label: string, active: boolean }) => (
+  <Link to={to} className={`flex flex-col items-center gap-1 transition-all ${active ? 'text-orange-500 scale-110' : 'text-slate-400 hover:text-slate-600'}`}>
+    <span className="text-2xl">{icon}</span>
+    <span className="text-[10px] font-black uppercase tracking-tighter">{label}</span>
+  </Link>
+);
+
+const AppContent = ({ parties, setParties, currentUser, setCurrentUser, userAvatar, setUserAvatar }: any) => {
+  const location = useLocation();
+  
+  return (
+    <div className="min-h-screen bg-[#fefcfb]">
+      <header className="bg-white/80 backdrop-blur-md sticky top-0 z-50 border-b p-4">
+        <div className="max-w-2xl mx-auto flex justify-between items-center">
+          <Link to="/" className="text-xl font-black text-orange-600">🍳 美味聚会</Link>
+          <Link to="/settings" className="flex items-center gap-2 group">
+            <span className="text-sm font-bold text-gray-600 group-hover:text-orange-500 transition-colors">{currentUser}</span>
+            <div className="w-8 h-8 bg-orange-100 rounded-full flex items-center justify-center border-2 border-transparent group-hover:border-orange-200 transition-all">{userAvatar}</div>
+          </Link>
+        </div>
+      </header>
+      
+      <main className="max-w-2xl mx-auto p-4 pb-32">
+        <Routes>
+          <Route path="/" element={<Home parties={parties} />} />
+          <Route path="/create" element={<CreateParty currentUser={currentUser} onAdd={async (p) => {
+            await apiClient.saveParty(p);
+            setParties([p, ...parties]);
+          }} />} />
+          <Route path="/party/:id" element={<PartyDetail parties={parties} currentUser={currentUser} onUpdate={async (p) => {
+            await apiClient.saveParty(p);
+            setParties(parties.map(prev => prev.id === p.id ? p : prev));
+          }} />} />
+          <Route path="/settings" element={<Settings currentUser={currentUser} userAvatar={userAvatar} onUpdate={(n, a) => {
+            setCurrentUser(n);
+            setUserAvatar(a);
+            localStorage.setItem('cook_user', n);
+            localStorage.setItem('cook_avatar', a);
+          }} />} />
+        </Routes>
+      </main>
+
+      <nav className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-white/90 backdrop-blur-xl border border-slate-100 px-8 py-4 rounded-[2.5rem] shadow-2xl shadow-orange-100 flex gap-12 z-50">
+        <NavItem to="/" icon="🏠" label="首页" active={location.pathname === '/'} />
+        <NavItem to="/create" icon="➕" label="发起" active={location.pathname === '/create'} />
+        <NavItem to="/settings" icon="👤" label="我的" active={location.pathname === '/settings'} />
+      </nav>
+    </div>
+  );
+};
+
+const App: React.FC = () => {
+  const [parties, setParties] = useState<Party[]>([]);
+  const [currentUser, setCurrentUser] = useState<string>(localStorage.getItem('cook_user') || '');
+  const [userAvatar, setUserAvatar] = useState<string>(localStorage.getItem('cook_avatar') || AVATARS[0]);
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  useEffect(() => {
+    const init = async () => {
+      const data = await apiClient.fetchParties();
+      
+      const params = new URLSearchParams(window.location.hash.split('?')[1]);
+      const sharedData = params.get('pdata');
+      if (sharedData) {
+        try {
+          const party = JSON.parse(decodeURIComponent(escape(atob(sharedData))));
+          if (!data.find(p => p.id === party.id)) {
+            data.unshift(party);
+            await apiClient.saveParty(party);
+          }
+        } catch (e) {}
+      }
+      
+      setParties(data);
+      setIsLoaded(true);
+    };
+    init();
+  }, []);
+
+  if (!isLoaded) return <div className="flex h-screen items-center justify-center font-bold text-orange-500 animate-pulse">正在进入厨房...</div>;
+
+  if (!currentUser) {
+    return (
+      <div className="min-h-screen bg-orange-50 flex flex-col items-center justify-center p-6 text-center">
+        <div className="bg-white p-10 rounded-[3rem] shadow-xl w-full max-w-sm border border-orange-100">
+          <div className="text-6xl mb-6">🍳</div>
+          <h1 className="text-3xl font-black text-gray-800 mb-2">美味聚会</h1>
+          <p className="text-gray-500 mb-8 font-medium">给自己起个响亮的大厨名</p>
+          <input 
+            type="text" 
+            placeholder="例如：米其林小王" 
+            className="w-full p-5 bg-slate-50 rounded-2xl mb-6 text-center font-bold outline-none border-2 border-transparent focus:border-orange-500 transition-all"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                const val = (e.target as HTMLInputElement).value;
+                if(val) {
+                  setCurrentUser(val);
+                  localStorage.setItem('cook_user', val);
+                }
+              }
+            }}
+          />
+          <button 
+            onClick={() => {
+              const val = (document.querySelector('input') as HTMLInputElement).value;
+              if (val) {
+                setCurrentUser(val);
+                localStorage.setItem('cook_user', val);
+              }
+            }}
+            className="w-full bg-orange-500 text-white font-black py-5 rounded-2xl shadow-xl shadow-orange-200 active:scale-95 transition-all"
+          >
+            开启美食之旅
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <HashRouter>
+      <AppContent 
+        parties={parties} 
+        setParties={setParties} 
+        currentUser={currentUser} 
+        setCurrentUser={setCurrentUser}
+        userAvatar={userAvatar}
+        setUserAvatar={setUserAvatar}
+      />
+    </HashRouter>
+  );
+};
+
+export default App;
